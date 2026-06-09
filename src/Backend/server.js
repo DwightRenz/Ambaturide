@@ -273,6 +273,10 @@ app.post("/api/driver/signup", uploadDriverSignup.fields([
   { name: "vehicleImage", maxCount: 1 }
 ]), async (req, res) => {
   try {
+    console.log("📤 Driver signup request received");
+    console.log("Body:", req.body);
+    console.log("Files:", req.files ? Object.keys(req.files) : "No files");
+
     const {
       firstName,
       lastName,
@@ -294,7 +298,7 @@ app.post("/api/driver/signup", uploadDriverSignup.fields([
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Get Cloudinary URLs
+    // Get file paths (Cloudinary URL or local path)
     const licenseImagePath = req.files?.licenseImage?.[0]?.path || null;
     const vehicleImagePath = req.files?.vehicleImage?.[0]?.path || null;
 
@@ -329,13 +333,23 @@ app.post("/api/driver/signup", uploadDriverSignup.fields([
       driverID: result.insertId
     });
   } catch (error) {
-    console.error("❌ Error:", error);
+    console.error("❌ Error inserting driver:", error.message);
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({ message: "Email already registered" });
     }
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error: " + error.message });
   }
 });
+
+// Multer error handler for driver signup
+app.use((err, req, res, next) => {
+  if (err && req.path === '/api/driver/signup') {
+    console.error('❌ File upload error:', err.message);
+    return res.status(400).json({ message: 'File upload error: ' + err.message });
+  }
+  next(err);
+});
+
 app.get("/api/driver/signup", (req, res) => {
   res.send("✅ You reached the Driver SignUp route! Use POST to submit data.");
 });
@@ -752,6 +766,8 @@ app.post("/api/passenger/book", async (req, res) => {
     Fare
   } = req.body;
 
+  console.log("🚗 Booking request body:", req.body);
+
   if (!PassengerID) {
     return res.status(400).json({ success: false, message: "Missing PassengerID" });
   }
@@ -776,7 +792,7 @@ app.post("/api/passenger/book", async (req, res) => {
     ]);
     res.json({ success: true, message: "Booking created successfully", bookingID: result.insertId });
   } catch (err) {
-    console.error("Booking error:", err);
+    console.error("Booking error:", err.message || err, err.stack || "");
     return res.status(500).json({ success: false, message: "Database error" });
   }
 });
